@@ -118,7 +118,6 @@ export class ZyntheoBrowserMainService extends Disposable implements IZyntheoBro
 				spellcheck: true,
 			},
 		});
-		view.setAutoResize({ width: false, height: false });
 		view.webContents.setUserAgent(USER_AGENT);
 		view.webContents.setWindowOpenHandler(({ url: nextUrl }) => {
 			this._onDidRequestNewTab.fire({ url: nextUrl, windowId });

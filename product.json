@@ -1,9 +1,9 @@
 {
 	"nameShort": "Zyntheo",
 	"nameLong": "Zyntheo IDE",
-	"zyntheoVersion": "1.5.2",
-	"zyntheoRelease": "0047",
-	"release": "0047",
+	"zyntheoVersion": "1.5.3",
+	"zyntheoRelease": "0048",
+	"release": "0048",
 	"applicationName": "zyntheo",
 	"dataFolderName": ".zyntheo-editor",
 	"win32MutexName": "zyntheoeditor",

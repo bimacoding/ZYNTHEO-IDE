@@ -56,8 +56,9 @@ if (args['sandbox'] &&
 	app.commandLine.appendSwitch('disable-gpu-sandbox');
 }
 
-// Avoid blocking main process on macOS Keychain SecurityAgent prompt in ad-hoc signed builds
-if (process.platform === 'darwin') {
+// Avoid blocking main process on macOS Keychain SecurityAgent prompt in ad-hoc signed builds.
+// Signed/notarized production builds can set ZYNTHEO_MOCK_KEYCHAIN=0 to use real macOS Keychain.
+if (process.platform === 'darwin' && process.env['ZYNTHEO_MOCK_KEYCHAIN'] !== '0') {
 	app.commandLine.appendSwitch('use-mock-keychain');
 }
 

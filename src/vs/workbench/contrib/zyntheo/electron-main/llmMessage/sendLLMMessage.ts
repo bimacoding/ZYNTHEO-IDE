@@ -88,7 +88,7 @@ export const sendLLMMessage = async ({
 	const onAbort = () => {
 		captureLLMEvent(`${loggingName} - Abort`, { messageLengthSoFar: _fullTextSoFar.length })
 		try { _aborter?.() } // aborter sometimes automatically throws an error
-		catch (e) { }
+		catch (e) { console.debug('[Zyntheo LLM] Abort error (ignored):', e) }
 		_didAbort = true
 	}
 	abortRef_.current = onAbort

@@ -1154,7 +1154,7 @@ const BrowserNetworkSettingsSection = () => {
 				/>
 				<SettingsRow
 					title='Browser Protection'
-					description='Prevent Agent from automatically running Browser tools'
+					description='Prevent Agent from automatically running Browser tools (Preview — preference saved)'
 					control={
 						<VoidSwitch
 							size='xs'
@@ -1165,7 +1165,7 @@ const BrowserNetworkSettingsSection = () => {
 				/>
 				<SettingsRow
 					title='Open Local Links in Zyntheo Browser'
-					description='Automatically open localhost links in the Browser Tab'
+					description='Automatically open localhost links in the Browser Tab (Preview — preference saved)'
 					control={
 						<VoidSwitch
 							size='xs'
@@ -1312,7 +1312,7 @@ const CodeIntelligenceSettingsSection = () => {
 					) : null}
 					<SettingsRow
 						title='Partial Accepts'
-						description='Accept the next word of a suggestion via ⌘→'
+						description='Accept the next word of a suggestion via ⌘→ (Preview — preference saved)'
 						control={
 							<VoidSwitch
 								size='xs'

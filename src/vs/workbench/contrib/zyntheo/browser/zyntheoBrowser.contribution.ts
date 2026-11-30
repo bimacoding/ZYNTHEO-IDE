@@ -7,6 +7,9 @@ import { URI } from '../../../../base/common/uri.js';
 import { localize, localize2 } from '../../../../nls.js';
 import { Action2, MenuId, registerAction2 } from '../../../../platform/actions/common/actions.js';
 import { IQuickInputService } from '../../../../platform/quickinput/common/quickInput.js';
+import { INotificationService } from '../../../../platform/notification/common/notification.js';
+import { IOpenerService } from '../../../../platform/opener/common/opener.js';
+import { IZyntheoSettingsService } from '../common/zyntheoSettingsService.js';
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
 import { IInstantiationService } from '../../../../platform/instantiation/common/instantiation.js';
 import { SyncDescriptor } from '../../../../platform/instantiation/common/descriptors.js';
@@ -41,8 +44,19 @@ Registry.as<IEditorFactoryRegistry>(EditorExtensions.EditorFactory).registerEdit
 );
 
 async function openZyntheoBrowser(accessor: ServicesAccessor, url?: string): Promise<void> {
+	const settingsService = accessor.get(IZyntheoSettingsService);
+	const mode = settingsService.state.globalSettings.browserAutomation ?? 'browserTab';
+	const targetUrl = url || DEFAULT_BROWSER_URL;
+	if (mode === 'disabled') {
+		accessor.get(INotificationService).info(localize('zyntheoBrowserDisabled', 'Browser automation is disabled in Zyntheo Settings (Browser & Network).'));
+		return;
+	}
+	if (mode === 'externalBrowser') {
+		await accessor.get(IOpenerService).open(URI.parse(targetUrl), { openExternal: true });
+		return;
+	}
 	const editorService = accessor.get(IEditorService);
-	const input = new ZyntheoBrowserEditorInput(url);
+	const input = new ZyntheoBrowserEditorInput(targetUrl);
 	await editorService.openEditor(input, { pinned: true });
 }
 

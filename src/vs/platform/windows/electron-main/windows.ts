@@ -192,8 +192,11 @@ export function defaultBrowserWindowOptions(accessor: ServicesAccessor, windowSt
 		}
 
 		if (useWindowControlsOverlay(configurationService)) {
+			// macOS 26 + Electron 34: titleBarOverlay creates an empty
+			// compositor surface (blank window). Keep traffic lights via
+			// hidden titlebar without the overlay helper windows.
 			if (isMacintosh) {
-				options.titleBarOverlay = true;
+				options.titleBarOverlay = false;
 			} else {
 
 				// This logic will not perfectly guess the right colors

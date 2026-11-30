@@ -635,12 +635,35 @@ export class AutocompleteService extends Disposable implements IAutocompleteServ
 		position: Position,
 	): Promise<InlineCompletion[]> {
 
-		const isEnabled = this._settingsService.state.globalSettings.enableAutocomplete
+		const gs = this._settingsService.state.globalSettings
+		const isEnabled = gs.enableAutocomplete
 		if (!isEnabled) return []
 
-		const testMode = false
-
 		const docUriStr = model.uri.fsPath;
+		if (gs.tabIgnoredFiles && gs.tabIgnoredFiles.trim()) {
+			const patterns = gs.tabIgnoredFiles.split(',').map(p => p.trim()).filter(Boolean);
+			const normPath = docUriStr.replace(/\\/g, '/');
+			const isIgnored = patterns.some(pattern => {
+				const regexStr = '^' + pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '.*').replace(/\*/g, '[^/]*') + '$';
+				try {
+					const re = new RegExp(regexStr);
+					const baseName = normPath.split('/').pop() ?? normPath;
+					return re.test(normPath) || re.test(baseName);
+				} catch {
+					return false;
+				}
+			});
+			if (isIgnored) return [];
+		}
+
+		if (!gs.tabSuggestionsWhileCommenting) {
+			const trimmedLine = model.getLineContent(position.lineNumber).trim();
+			if (trimmedLine.startsWith('//') || trimmedLine.startsWith('#') || trimmedLine.startsWith('/*') || trimmedLine.startsWith('*') || trimmedLine.startsWith('--')) {
+				return [];
+			}
+		}
+
+		const testMode = false
 
 		const prefixAndSuffix = getPrefixAndSuffixInfo(model, position)
 		const { prefix, suffix } = prefixAndSuffix

@@ -83,7 +83,10 @@ registerAction2(class extends Action2 {
 			placeHolder: localize('zyntheoBrowserPromptPlaceholder', 'https://localhost:3000 or search the web'),
 			value: DEFAULT_BROWSER_URL,
 		});
-		await openZyntheoBrowser(accessor, value ? normalizeBrowserUrl(value) : DEFAULT_BROWSER_URL);
+		if (value === undefined) {
+			return;
+		}
+		await openZyntheoBrowser(accessor, value.trim() ? normalizeBrowserUrl(value) : DEFAULT_BROWSER_URL);
 	}
 });
 

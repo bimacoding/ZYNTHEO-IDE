@@ -484,6 +484,9 @@ export const displayInfoOfChatMode: Record<ChatMode, { name: string; detail: str
 }
 
 
+export type BrowserAutomationMode = 'browserTab' | 'externalBrowser' | 'disabled'
+export type HttpCompatibilityMode = 'http2' | 'http1_1' | 'http1_0'
+
 export type GlobalSettings = {
 	autoRefreshModels: boolean;
 	aiInstructions: string;
@@ -498,6 +501,21 @@ export type GlobalSettings = {
 	isOnboardingComplete: boolean;
 	disableSystemMessage: boolean;
 	autoAcceptLLMChanges: boolean;
+	// Browser & Network
+	browserAutomation: BrowserAutomationMode;
+	browserProtection: boolean;
+	openLocalLinksInBrowser: boolean;
+	httpCompatibilityMode: HttpCompatibilityMode;
+	// Code Intelligence
+	tabPartialAccepts: boolean;
+	tabSuggestionsWhileCommenting: boolean;
+	tabWhitespaceOnlySuggestions: boolean;
+	tabAutoImportTypeScript: boolean;
+	tabAutoImportPython: boolean;
+	tabIgnoredFiles: string;
+	indexRepositoriesForInstantGrep: boolean;
+	hierarchicalZyntheoIgnore: boolean;
+	ignoreSymlinksInZyntheoIgnore: boolean;
 }
 
 export const defaultGlobalSettings: GlobalSettings = {
@@ -514,6 +532,21 @@ export const defaultGlobalSettings: GlobalSettings = {
 	isOnboardingComplete: false,
 	disableSystemMessage: false,
 	autoAcceptLLMChanges: false,
+	// Browser & Network
+	browserAutomation: 'browserTab',
+	browserProtection: false,
+	openLocalLinksInBrowser: false,
+	httpCompatibilityMode: 'http2',
+	// Code Intelligence
+	tabPartialAccepts: false,
+	tabSuggestionsWhileCommenting: true,
+	tabWhitespaceOnlySuggestions: false,
+	tabAutoImportTypeScript: true,
+	tabAutoImportPython: false,
+	tabIgnoredFiles: '',
+	indexRepositoriesForInstantGrep: true,
+	hierarchicalZyntheoIgnore: false,
+	ignoreSymlinksInZyntheoIgnore: false,
 }
 
 export type GlobalSettingName = keyof GlobalSettings

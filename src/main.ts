@@ -56,6 +56,11 @@ if (args['sandbox'] &&
 	app.commandLine.appendSwitch('disable-gpu-sandbox');
 }
 
+// Avoid blocking main process on macOS Keychain SecurityAgent prompt in ad-hoc signed builds
+if (process.platform === 'darwin') {
+	app.commandLine.appendSwitch('use-mock-keychain');
+}
+
 // Set userData path before app 'ready' event
 const userDataPath = getUserDataPath(args, product.nameShort ?? 'code-oss-dev');
 if (process.platform === 'win32') {

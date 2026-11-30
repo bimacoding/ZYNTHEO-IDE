@@ -1,9 +1,9 @@
 {
 	"nameShort": "Zyntheo",
 	"nameLong": "Zyntheo IDE",
-	"zyntheoVersion": "1.5.1",
-	"zyntheoRelease": "0046",
-	"release": "0046",
+	"zyntheoVersion": "1.5.2",
+	"zyntheoRelease": "0047",
+	"release": "0047",
 	"applicationName": "zyntheo",
 	"dataFolderName": ".zyntheo-editor",
 	"win32MutexName": "zyntheoeditor",
@@ -42,5 +42,26 @@
 	"linkProtectionTrustedDomains": [
 		"https://github.com/bimacoding/ZYNTHEO-IDE",
 		"https://ollama.com"
-	]
+	],
+	"extensionEnabledApiProposals": {
+		"ms-python.python": [
+			"contribEditorContentMenu",
+			"quickPickSortByLabel",
+			"testObserver",
+			"quickPickItemTooltip",
+			"terminalDataWriteEvent",
+			"terminalExecuteCommandEvent",
+			"codeActionAI",
+			"notebookReplDocument",
+			"notebookVariableProvider"
+		],
+		"ms-python.debugpy": [
+			"portsAttributes",
+			"debugVisualization",
+			"contribViewsWelcome"
+		],
+		"ms-python.vscode-pylance": [
+			"mcpConfigurationProvider"
+		]
+	}
 }

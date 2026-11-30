@@ -4,11 +4,11 @@
  *--------------------------------------------------------------------------------------*/
 
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react'; // Added useRef import just in case it was missed, though likely already present
-import { ProviderName, SettingName, displayInfoOfSettingName, providerNames, VoidStatefulModelInfo, customSettingNamesOfProvider, RefreshableProviderName, refreshableProviderNames, displayInfoOfProviderName, nonlocalProviderNames, localProviderNames, GlobalSettingName, displayInfoOfFeatureName, isProviderNameDisabled, subTextMdOfProviderName } from '../../../../common/zyntheoSettingsTypes.js'
+import { ProviderName, SettingName, displayInfoOfSettingName, providerNames, VoidStatefulModelInfo, customSettingNamesOfProvider, RefreshableProviderName, refreshableProviderNames, displayInfoOfProviderName, nonlocalProviderNames, localProviderNames, GlobalSettingName, displayInfoOfFeatureName, isProviderNameDisabled, subTextMdOfProviderName, BrowserAutomationMode, HttpCompatibilityMode } from '../../../../common/zyntheoSettingsTypes.js'
 import ErrorBoundary from '../sidebar-tsx/ErrorBoundary.js'
 import { VoidButtonBgDarken, VoidCustomDropdownBox, VoidInputBox2, VoidSimpleInputBox, VoidSwitch } from '../util/inputs.js'
 import { useAccessor, useIsDark, useIsOptedOut, useRefreshModelListener, useRefreshModelState, useSettingsState } from '../util/services.js'
-import { X, RefreshCw, Loader2, Check, Asterisk, Plus, Boxes, Cpu, Cloud, SlidersHorizontal, Settings2, Plug, LayoutGrid, Sparkles, LucideIcon } from 'lucide-react'
+import { X, RefreshCw, Loader2, Check, Asterisk, Plus, Boxes, Cpu, Cloud, SlidersHorizontal, Settings2, Plug, LayoutGrid, Sparkles, Globe, Brain, LucideIcon } from 'lucide-react'
 import { ModelDropdown } from './ModelDropdown.js'
 import { ChatMarkdownRender } from '../markdown/ChatMarkdownRender.js'
 import { WarningBox } from './WarningBox.js'
@@ -28,6 +28,8 @@ type Tab =
 	| 'localProviders'
 	| 'providers'
 	| 'featureOptions'
+	| 'browserNetwork'
+	| 'codeIntelligence'
 	| 'mcp'
 	| 'general'
 	| 'all';
@@ -1059,6 +1061,387 @@ const MCPServersList = () => {
 	return <div className="my-2">{content}</div>
 };
 
+const REQUIRED_DOMAINS = [
+	'api.openai.com',
+	'api.anthropic.com',
+	'generativelanguage.googleapis.com',
+	'openrouter.ai',
+	'api.github.com',
+	'open-vsx.org',
+];
+
+const BrowserNetworkSettingsSection = () => {
+	const accessor = useAccessor();
+	const settingsState = useSettingsState();
+	const zyntheoSettingsService = accessor.get('IZyntheoSettingsService');
+	const clipboardService = accessor.get('IClipboardService');
+	const notificationService = accessor.get('INotificationService');
+
+	const [showDomains, setShowDomains] = useState(false);
+	const [copiedDomains, setCopiedDomains] = useState(false);
+	const [diagStatus, setDiagStatus] = useState<'idle' | 'running' | 'done'>('idle');
+	const [diagResults, setDiagResults] = useState<{ domain: string; ok: boolean; ms: number }[]>([]);
+
+	const browserAutomationLabels: Record<BrowserAutomationMode, string> = {
+		browserTab: 'Browser Tab',
+		externalBrowser: 'External Browser',
+		disabled: 'Disabled',
+	};
+	const browserAutomationDescs: Record<BrowserAutomationMode, string> = {
+		browserTab: 'Connected to Browser Tab',
+		externalBrowser: 'Connected to External Browser',
+		disabled: 'Browser automation disabled',
+	};
+	const httpLabels: Record<HttpCompatibilityMode, string> = {
+		http2: 'HTTP/2',
+		http1_1: 'HTTP/1.1',
+		http1_0: 'HTTP/1.0',
+	};
+
+	const currentBrowserMode = settingsState.globalSettings.browserAutomation ?? 'browserTab';
+	const currentHttpMode = settingsState.globalSettings.httpCompatibilityMode ?? 'http2';
+
+	const handleCopyDomains = async () => {
+		try {
+			await clipboardService.writeText(REQUIRED_DOMAINS.join('\n'));
+			setCopiedDomains(true);
+			setTimeout(() => setCopiedDomains(false), 1800);
+		} catch {
+			notificationService.error('Failed to copy domains to clipboard.');
+		}
+	};
+
+	const handleRunDiagnostic = async () => {
+		setDiagStatus('running');
+		const checks = ['https://api.github.com', 'https://open-vsx.org', 'https://openrouter.ai'];
+		const results: { domain: string; ok: boolean; ms: number }[] = [];
+		for (const url of checks) {
+			const start = performance.now();
+			try {
+				await fetch(url, { method: 'HEAD', mode: 'no-cors' });
+				results.push({ domain: new URL(url).hostname, ok: true, ms: Math.round(performance.now() - start) });
+			} catch {
+				results.push({ domain: new URL(url).hostname, ok: false, ms: Math.round(performance.now() - start) });
+			}
+		}
+		setDiagResults(results);
+		setDiagStatus('done');
+	};
+
+	return (
+		<div className='flex flex-col gap-6'>
+			<SettingsPageHeader
+				title='Browser & Network'
+				description='Configure built-in browser automation, local link handling, and network compatibility.'
+			/>
+
+			<SettingsCard>
+				<SettingsRow
+					title='Browser Automation'
+					description={browserAutomationDescs[currentBrowserMode]}
+					control={
+						<VoidCustomDropdownBox
+							options={['browserTab', 'externalBrowser', 'disabled'] as BrowserAutomationMode[]}
+							selectedOption={currentBrowserMode}
+							onChangeOption={(val) => zyntheoSettingsService.setGlobalSetting('browserAutomation', val)}
+							getOptionDisplayName={(val) => browserAutomationLabels[val]}
+							getOptionDropdownName={(val) => browserAutomationLabels[val]}
+							getOptionsEqual={(a, b) => a === b}
+							className='text-xs text-zyntheo-fg-1 bg-zyntheo-bg-1 border border-zyntheo-border-1 rounded-lg px-2.5 py-1'
+							arrowPosition='right'
+						/>
+					}
+				/>
+				<SettingsRow
+					title='Browser Protection'
+					description='Prevent Agent from automatically running Browser tools'
+					control={
+						<VoidSwitch
+							size='xs'
+							value={Boolean(settingsState.globalSettings.browserProtection)}
+							onChange={(val) => zyntheoSettingsService.setGlobalSetting('browserProtection', val)}
+						/>
+					}
+				/>
+				<SettingsRow
+					title='Open Local Links in Zyntheo Browser'
+					description='Automatically open localhost links in the Browser Tab'
+					control={
+						<VoidSwitch
+							size='xs'
+							value={Boolean(settingsState.globalSettings.openLocalLinksInBrowser)}
+							onChange={(val) => zyntheoSettingsService.setGlobalSetting('openLocalLinksInBrowser', val)}
+						/>
+					}
+				/>
+			</SettingsCard>
+
+			<div className='flex flex-col gap-2.5'>
+				<div className='text-xs font-medium uppercase tracking-wider text-zyntheo-fg-3 px-1'>Network</div>
+				<SettingsCard>
+					<SettingsRow
+						title='HTTP Compatibility Mode'
+						description='HTTP/2 is recommended for low-latency streaming. In some corporate proxy and VPN environments, the compatibility mode may need to be lowered.'
+						control={
+							<VoidCustomDropdownBox
+								options={['http2', 'http1_1', 'http1_0'] as HttpCompatibilityMode[]}
+								selectedOption={currentHttpMode}
+								onChangeOption={(val) => zyntheoSettingsService.setGlobalSetting('httpCompatibilityMode', val)}
+								getOptionDisplayName={(val) => httpLabels[val]}
+								getOptionDropdownName={(val) => httpLabels[val]}
+								getOptionsEqual={(a, b) => a === b}
+								className='text-xs text-zyntheo-fg-1 bg-zyntheo-bg-1 border border-zyntheo-border-1 rounded-lg px-2.5 py-1'
+								arrowPosition='right'
+							/>
+						}
+					/>
+					<SettingsRow
+						title='Required Domains'
+						description='These domains must be accessible for Zyntheo to function. Add them to your firewall or proxy allowlist.'
+						control={
+							<div className='flex items-center gap-3 text-xs'>
+								<button
+									type='button'
+									onClick={handleCopyDomains}
+									className='text-zyntheo-fg-2 hover:text-zyntheo-fg-1 transition-colors'
+								>
+									{copiedDomains ? 'Copied!' : 'Copy Domains'}
+								</button>
+								<button
+									type='button'
+									onClick={() => setShowDomains(v => !v)}
+									className='text-zyntheo-fg-2 hover:text-zyntheo-fg-1 transition-colors'
+								>
+									{showDomains ? 'Hide' : 'Show'}
+								</button>
+							</div>
+						}
+					/>
+					{showDomains ? (
+						<div className='px-4 py-3 border-b border-zyntheo-border-2 bg-zyntheo-bg-2/40 text-xs font-mono text-zyntheo-fg-2 space-y-1'>
+							{REQUIRED_DOMAINS.map(d => <div key={d}>{d}</div>)}
+						</div>
+					) : null}
+					<SettingsRow
+						title='Network Diagnostics'
+						description='Check network connectivity to all Zyntheo services'
+						control={
+							<button
+								type='button'
+								onClick={handleRunDiagnostic}
+								disabled={diagStatus === 'running'}
+								className='text-xs text-zyntheo-fg-2 hover:text-zyntheo-fg-1 disabled:opacity-50 transition-colors'
+							>
+								{diagStatus === 'running' ? 'Running...' : 'Run Diagnostic'}
+							</button>
+						}
+					/>
+					{diagStatus === 'done' && diagResults.length > 0 ? (
+						<div className='px-4 py-3 bg-zyntheo-bg-2/40 text-xs space-y-1'>
+							{diagResults.map(r => (
+								<div key={r.domain} className='flex items-center justify-between'>
+									<span className='font-mono text-zyntheo-fg-2'>{r.domain}</span>
+									<span className={r.ok ? 'text-emerald-400' : 'text-red-400'}>
+										{r.ok ? `OK (${r.ms} ms)` : 'Unreachable'}
+									</span>
+								</div>
+							))}
+						</div>
+					) : null}
+				</SettingsCard>
+			</div>
+		</div>
+	);
+};
+
+const CodeIntelligenceSettingsSection = () => {
+	const accessor = useAccessor();
+	const settingsState = useSettingsState();
+	const zyntheoSettingsService = accessor.get('IZyntheoSettingsService');
+	const workspaceContextService = accessor.get('IWorkspaceContextService');
+	const commandService = accessor.get('ICommandService');
+	const fileService = accessor.get('IFileService');
+	const notificationService = accessor.get('INotificationService');
+
+	const gs = settingsState.globalSettings;
+
+	const handleEditIgnoreFile = async () => {
+		const folders = workspaceContextService.getWorkspace().folders;
+		if (!folders.length) {
+			notificationService.info('Open a workspace folder first to edit .zyntheoignore.');
+			return;
+		}
+		const rootUri = folders[0].uri;
+		const ignoreUri = rootUri.with({ path: `${rootUri.path.replace(/\/$/, '')}/.zyntheoignore` });
+		try {
+			const exists = await fileService.exists(ignoreUri);
+			if (!exists) {
+				await fileService.writeFile(ignoreUri, (await import('../../../../../../../base/common/buffer.js')).VSBuffer.fromString('# Files and folders to exclude from Zyntheo indexing\nnode_modules/\ndist/\n'));
+			}
+			await commandService.executeCommand('vscode.open', ignoreUri);
+		} catch (err) {
+			notificationService.error(`Could not open .zyntheoignore: ${String(err)}`);
+		}
+	};
+
+	return (
+		<div className='flex flex-col gap-6'>
+			<SettingsPageHeader
+				title='Code Intelligence'
+				description='Configure Tab autocomplete, auto-imports, codebase indexing, and ignore rules.'
+			/>
+
+			<div className='flex flex-col gap-2.5'>
+				<div className='text-xs font-medium uppercase tracking-wider text-zyntheo-fg-3 px-1'>Tab</div>
+				<SettingsCard>
+					<SettingsRow
+						title='Zyntheo Tab'
+						description='Context-aware, multi-line suggestions around your cursor based on recent edits'
+						control={
+							<VoidSwitch
+								size='xs'
+								value={Boolean(gs.enableAutocomplete)}
+								onChange={(val) => zyntheoSettingsService.setGlobalSetting('enableAutocomplete', val)}
+							/>
+						}
+					/>
+					{gs.enableAutocomplete ? (
+						<div className='px-4 py-2.5 border-b border-zyntheo-border-2 bg-zyntheo-bg-2/30'>
+							<ModelDropdown featureName={'Autocomplete'} className='text-xs text-zyntheo-fg-3 bg-zyntheo-bg-1 border border-zyntheo-border-1 rounded-lg p-0.5 px-1' />
+						</div>
+					) : null}
+					<SettingsRow
+						title='Partial Accepts'
+						description='Accept the next word of a suggestion via ⌘→'
+						control={
+							<VoidSwitch
+								size='xs'
+								value={Boolean(gs.tabPartialAccepts)}
+								onChange={(val) => zyntheoSettingsService.setGlobalSetting('tabPartialAccepts', val)}
+							/>
+						}
+					/>
+					<SettingsRow
+						title='Suggestions While Commenting'
+						description='Allow Tab to trigger while in a comment region'
+						control={
+							<VoidSwitch
+								size='xs'
+								value={gs.tabSuggestionsWhileCommenting !== false}
+								onChange={(val) => zyntheoSettingsService.setGlobalSetting('tabSuggestionsWhileCommenting', val)}
+							/>
+						}
+					/>
+					<SettingsRow
+						title='Whitespace-Only Suggestions'
+						description='Suggest edits like new lines and indentation that modify whitespace only'
+						control={
+							<VoidSwitch
+								size='xs'
+								value={Boolean(gs.tabWhitespaceOnlySuggestions)}
+								onChange={(val) => zyntheoSettingsService.setGlobalSetting('tabWhitespaceOnlySuggestions', val)}
+							/>
+						}
+					/>
+					<SettingsRow
+						title='Imports'
+						description='Automatically import necessary modules for TypeScript'
+						control={
+							<VoidSwitch
+								size='xs'
+								value={gs.tabAutoImportTypeScript !== false}
+								onChange={(val) => zyntheoSettingsService.setGlobalSetting('tabAutoImportTypeScript', val)}
+							/>
+						}
+					/>
+					<SettingsRow
+						title='Auto Import for Python (BETA)'
+						description='Enable auto import for Python. This is a beta feature.'
+						control={
+							<VoidSwitch
+								size='xs'
+								value={Boolean(gs.tabAutoImportPython)}
+								onChange={(val) => zyntheoSettingsService.setGlobalSetting('tabAutoImportPython', val)}
+							/>
+						}
+					/>
+					<SettingsRow
+						title='Ignored Files'
+						description='Glob patterns for files where Zyntheo Tab will not suggest'
+						control={
+							<input
+								type='text'
+								value={gs.tabIgnoredFiles ?? ''}
+								onChange={(e) => zyntheoSettingsService.setGlobalSetting('tabIgnoredFiles', e.target.value)}
+								placeholder='e.g., *.md, **/generated/'
+								className='w-56 text-xs px-2.5 py-1.5 rounded-lg bg-zyntheo-bg-2 border border-zyntheo-border-1 text-zyntheo-fg-1 placeholder:text-zyntheo-fg-3 focus:outline-none focus:border-zyntheo-border-focus'
+							/>
+						}
+					/>
+				</SettingsCard>
+			</div>
+
+			<div className='flex flex-col gap-2.5'>
+				<div className='text-xs font-medium uppercase tracking-wider text-zyntheo-fg-3 px-1'>Codebase</div>
+				<SettingsCard>
+					<SettingsRow
+						title='Ignore Files in .zyntheoignore'
+						description='Files to exclude from indexing in addition to .gitignore.'
+						control={
+							<button
+								type='button'
+								onClick={handleEditIgnoreFile}
+								className='text-xs text-zyntheo-fg-2 hover:text-zyntheo-fg-1 transition-colors px-2 py-1 rounded hover:bg-zyntheo-bg-2'
+							>
+								Edit
+							</button>
+						}
+					/>
+					<SettingsRow
+						title='Index Repositories for Instant Grep'
+						description='Automatically index repositories to speed up Grep searches. All data is stored locally.'
+						control={
+							<VoidSwitch
+								size='xs'
+								value={gs.indexRepositoriesForInstantGrep !== false}
+								onChange={(val) => zyntheoSettingsService.setGlobalSetting('indexRepositoriesForInstantGrep', val)}
+							/>
+						}
+					/>
+				</SettingsCard>
+			</div>
+
+			<div className='flex flex-col gap-2.5'>
+				<div className='text-xs font-medium uppercase tracking-wider text-zyntheo-fg-3 px-1'>Ignore Files</div>
+				<SettingsCard>
+					<SettingsRow
+						title='Hierarchical Zyntheo Ignore'
+						description='Apply .zyntheoignore files to all subdirectories. Changing this setting requires restarting Zyntheo.'
+						control={
+							<VoidSwitch
+								size='xs'
+								value={Boolean(gs.hierarchicalZyntheoIgnore)}
+								onChange={(val) => zyntheoSettingsService.setGlobalSetting('hierarchicalZyntheoIgnore', val)}
+							/>
+						}
+					/>
+					<SettingsRow
+						title='Ignore Symlinks in Zyntheo Ignore Search'
+						description='Use with caution. Skip symlinks during .zyntheoignore file discovery. Enable only when all .zyntheoignore files are reachable without symlinks. Changing this setting requires restarting Zyntheo.'
+						control={
+							<VoidSwitch
+								size='xs'
+								value={Boolean(gs.ignoreSymlinksInZyntheoIgnore)}
+								onChange={(val) => zyntheoSettingsService.setGlobalSetting('ignoreSymlinksInZyntheoIgnore', val)}
+							/>
+						}
+					/>
+				</SettingsCard>
+			</div>
+		</div>
+	);
+};
+
 export const Settings = () => {
 	const isDark = useIsDark()
 	// ─── sidebar nav ──────────────────────────
@@ -1070,6 +1453,8 @@ export const Settings = () => {
 		{ tab: 'localProviders', label: 'Local Providers', icon: Cpu },
 		{ tab: 'providers', label: 'Main Providers', icon: Cloud },
 		{ tab: 'featureOptions', label: 'Feature Options', icon: SlidersHorizontal },
+		{ tab: 'browserNetwork', label: 'Browser & Network', icon: Globe },
+		{ tab: 'codeIntelligence', label: 'Code Intelligence', icon: Brain },
 		{ tab: 'general', label: 'General', icon: Settings2 },
 		{ tab: 'mcp', label: 'MCP', icon: Plug },
 		{ tab: 'all', label: 'All Settings', icon: LayoutGrid },
@@ -1401,6 +1786,20 @@ export const Settings = () => {
 											</SettingsCard>
 										</ErrorBoundary>
 									</div>
+								</ErrorBoundary>
+							</div>
+
+							{/* Browser & Network section */}
+							<div className={shouldShowTab('browserNetwork') ? `` : 'hidden'}>
+								<ErrorBoundary>
+									<BrowserNetworkSettingsSection />
+								</ErrorBoundary>
+							</div>
+
+							{/* Code Intelligence section */}
+							<div className={shouldShowTab('codeIntelligence') ? `` : 'hidden'}>
+								<ErrorBoundary>
+									<CodeIntelligenceSettingsSection />
 								</ErrorBoundary>
 							</div>
 

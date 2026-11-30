@@ -246,6 +246,11 @@ export class ZyntheoBrowserEditorPane extends EditorPane {
 		this.viewport = document.createElement('div');
 		this.viewport.className = 'zyntheo-browser-viewport';
 		parent.appendChild(this.viewport);
+		if (typeof ResizeObserver !== 'undefined') {
+			const ro = new ResizeObserver(() => this.syncOverlay());
+			ro.observe(this.viewport);
+			this.layoutStore.add(toDisposable(() => ro.disconnect()));
+		}
 		this.layoutStore.add(addDisposableListener(this.viewport.ownerDocument, 'pointerdown', e => {
 			if (this.moreMenu && !this.moreMenu.hidden && !moreWrap.contains(e.target as Node)) {
 				this.moreMenu.hidden = true;
@@ -263,9 +268,16 @@ export class ZyntheoBrowserEditorPane extends EditorPane {
 			await this.browserService.hideView(this.currentViewId);
 		}
 		this.currentViewId = input.tabId;
+		this.overlayVisible = this.isVisible();
 		if (!this.knownViewIds.has(input.tabId)) {
 			this.knownViewIds.add(input.tabId);
-			await this.browserService.createView(input.tabId, this.windowId, url);
+			try {
+				await this.browserService.createView(input.tabId, this.windowId, url);
+			} catch (err) {
+				this.knownViewIds.delete(input.tabId);
+				this.notificationService.error(localize('zyntheoBrowserCreateFailed', 'Failed to open browser view: {0}', String(err)));
+				return;
+			}
 			this._register(input.onWillDispose(() => {
 				void this.browserService.destroyView(input.tabId);
 				this.knownViewIds.delete(input.tabId);
@@ -278,6 +290,7 @@ export class ZyntheoBrowserEditorPane extends EditorPane {
 			this.urlInput.value = url;
 		}
 		this.syncOverlay();
+		this.viewport?.ownerDocument.defaultView?.requestAnimationFrame(() => this.syncOverlay());
 	}
 
 	override layout(dimension: Dimension): void {

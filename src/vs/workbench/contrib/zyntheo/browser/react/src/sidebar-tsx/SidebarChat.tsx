@@ -3201,10 +3201,12 @@ const ComposerSlashMenu = ({
 	textAreaRef,
 	textAreaFnsRef,
 	onSubmit,
+	placement = 'top',
 }: {
 	textAreaRef: React.RefObject<HTMLTextAreaElement | null>
 	textAreaFnsRef: React.RefObject<TextAreaFns | null>
 	onSubmit: (forced?: string) => void
+	placement?: 'top' | 'bottom'
 }) => {
 	const accessor = useAccessor()
 	const chatThreadsService = accessor.get('IChatThreadService')
@@ -3261,7 +3263,7 @@ const ComposerSlashMenu = ({
 
 	return (
 		<div
-			className='absolute left-0 right-0 bottom-full mb-1 z-[40] border border-zyntheo-border-2 bg-zyntheo-bg-1 rounded-md shadow-lg overflow-hidden'
+			className={`absolute left-0 right-0 ${placement === 'bottom' ? 'top-full mt-1' : 'bottom-full mb-1'} z-[100] max-h-[260px] overflow-y-auto border border-zyntheo-border-2 bg-zyntheo-bg-1 rounded-md shadow-xl`}
 			onMouseDown={(event) => event.preventDefault()}
 			onKeyDown={(event) => {
 				if (event.key === 'ArrowDown') {
@@ -3645,6 +3647,8 @@ export const SidebarChat = () => {
 		}
 	}, [accessor, chatThreadsService, currentChatMode, onSubmit, onAbort, isRunning, threadId])
 
+	const isLandingPage = previousMessages.length === 0
+
 	const inputChatArea = <ZyntheoChatArea
 		featureName='Chat'
 		onSubmit={() => onSubmit()}
@@ -3671,12 +3675,9 @@ export const SidebarChat = () => {
 			fnsRef={textAreaFnsRef}
 			multiline={true}
 		/>
-		<ComposerSlashMenu textAreaRef={textAreaRef} textAreaFnsRef={textAreaFnsRef} onSubmit={onSubmit} />
+		<ComposerSlashMenu textAreaRef={textAreaRef} textAreaFnsRef={textAreaFnsRef} onSubmit={onSubmit} placement={isLandingPage ? 'bottom' : 'top'} />
 
 	</ZyntheoChatArea>
-
-
-	const isLandingPage = previousMessages.length === 0
 
 
 	const initiallySuggestedPromptsHTML = <div className='flex flex-col gap-2 w-full text-nowrap text-zyntheo-fg-3 select-none'>
@@ -3763,7 +3764,7 @@ export const SidebarChat = () => {
 		</div>
 	) : null
 
-	const threadPageInput = <div key={'input' + chatThreadsState.currentThreadId}>
+	const threadPageInput = <div key={'input' + chatThreadsState.currentThreadId} className='relative z-20'>
 		<div className='px-4'>
 			<CommandBarInChat />
 		</div>
@@ -3773,7 +3774,7 @@ export const SidebarChat = () => {
 		</div>
 	</div>
 
-	const landingPageInput = <div>
+	const landingPageInput = <div className='relative z-20'>
 		<div className='pt-8'>
 			{inputChatArea}
 		</div>

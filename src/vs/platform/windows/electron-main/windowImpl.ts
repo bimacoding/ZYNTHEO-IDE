@@ -644,6 +644,26 @@ export class CodeWindow extends BaseWindow implements ICodeWindow {
 
 		// Events
 		this._onDidSignalReady.fire();
+
+		// macOS 26 + Electron 34: force CoreAnimation CALayer flush so initial workbench frame paints without requiring maximize/resize
+		if (isMacintosh && this._win && !this._win.isDestroyed()) {
+			const nudgeRepaint = () => {
+				if (!this._win || this._win.isDestroyed() || this._win.isFullScreen() || this._win.isMinimized()) {
+					return;
+				}
+				const b = this._win.getBounds();
+				this._win.setBounds({ ...b, width: b.width + 2, height: b.height + 2 }, false);
+				setTimeout(() => {
+					if (this._win && !this._win.isDestroyed() && !this._win.isFullScreen() && !this._win.isMinimized()) {
+						this._win.setBounds(b, false);
+						this._win.webContents.invalidate();
+					}
+				}, 100);
+			};
+			for (const delayMs of [400, 1500, 3000, 4500]) {
+				setTimeout(nudgeRepaint, delayMs);
+			}
+		}
 	}
 
 	ready(): Promise<ICodeWindow> {

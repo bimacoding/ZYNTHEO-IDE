@@ -3,7 +3,7 @@
  *  Licensed under the Apache License, Version 2.0. See LICENSE.txt for more information.
  *--------------------------------------------------------------------------------------*/
 
-import { BrowserView, BrowserWindow, session } from 'electron';
+import { BrowserWindow, session, WebContentsView } from 'electron';
 import { Emitter } from '../../../../base/common/event.js';
 import { Disposable } from '../../../../base/common/lifecycle.js';
 import { ILogService } from '../../../../platform/log/common/log.js';
@@ -21,7 +21,7 @@ import {
 import { IZyntheoBrowserMainService, ZyntheoBrowserNewTabRequest } from '../common/zyntheoBrowserServiceTypes.js';
 
 type ManagedView = {
-	view: BrowserView;
+	view: WebContentsView;
 	windowId: number;
 	state: ZyntheoBrowserViewState;
 	inspecting: boolean;
@@ -107,7 +107,7 @@ export class ZyntheoBrowserMainService extends Disposable implements IZyntheoBro
 		}
 
 		const normalized = normalizeBrowserUrl(url);
-		const view = new BrowserView({
+		const view = new WebContentsView({
 			webPreferences: {
 				sandbox: true,
 				contextIsolation: true,
@@ -467,21 +467,11 @@ export class ZyntheoBrowserMainService extends Disposable implements IZyntheoBro
 	}
 
 	private attachView(win: BrowserWindow, managed: ManagedView): void {
-		const addView = (win as BrowserWindow & { addBrowserView?: (view: BrowserView) => void }).addBrowserView;
-		if (typeof addView === 'function') {
-			try {
-				addView.call(win, managed.view);
-				managed.visible = true;
-				return;
-			} catch {
-				// fall through
-			}
-		}
 		try {
-			win.setBrowserView(managed.view);
+			win.contentView.addChildView(managed.view);
 			managed.visible = true;
 		} catch (err) {
-			this.logService.error('[Zyntheo Browser] setBrowserView failed', err);
+			this.logService.error('[Zyntheo Browser] addChildView failed', err);
 		}
 	}
 
@@ -491,15 +481,10 @@ export class ZyntheoBrowserMainService extends Disposable implements IZyntheoBro
 			managed.visible = false;
 			return;
 		}
-		const removeView = (win as BrowserWindow & { removeBrowserView?: (view: BrowserView) => void }).removeBrowserView;
-		if (typeof removeView === 'function') {
-			try {
-				removeView.call(win, managed.view);
-			} catch {
-				// ignore
-			}
-		} else if (win.getBrowserView() === managed.view) {
-			win.setBrowserView(null);
+		try {
+			win.contentView.removeChildView(managed.view);
+		} catch (err) {
+			this.logService.debug('[Zyntheo Browser] removeChildView ignored', err);
 		}
 		managed.visible = false;
 	}

@@ -554,7 +554,8 @@ class Mangler {
             let generator;
             let newFullText;
             const edits = editsByFile.get(item.fileName);
-            if (!edits) {
+            const isNodeModule = item.fileName.includes('/node_modules/') || item.fileName.includes('\\node_modules\\');
+            if (!edits || isNodeModule) {
                 // just copy
                 newFullText = item.getFullText();
             }

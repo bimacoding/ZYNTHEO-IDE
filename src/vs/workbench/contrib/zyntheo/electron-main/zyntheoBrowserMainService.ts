@@ -330,6 +330,28 @@ export class ZyntheoBrowserMainService extends Disposable implements IZyntheoBro
 		webContents.on('page-title-updated', (_event, title) => {
 			this.patchState(viewId, { title: title || titleFromUrl(managed.state.url) });
 		});
+		webContents.on('certificate-error', (event, certUrl, _error, _certificate, callback) => {
+			try {
+				const host = new URL(certUrl).hostname;
+				const isPrivateOrLocal =
+					host === 'localhost' ||
+					host === '127.0.0.1' ||
+					host === '::1' ||
+					host.endsWith('.local') ||
+					/^10\./.test(host) ||
+					/^192\.168\./.test(host) ||
+					/^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+					/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host);
+				if (isPrivateOrLocal) {
+					event.preventDefault();
+					callback(true);
+					return;
+				}
+			} catch {
+				// fall through
+			}
+			callback(false);
+		});
 		webContents.on('did-fail-load', (_event, _code, errorDescription, validatedURL, isMainFrame) => {
 			if (!isMainFrame) {
 				return;

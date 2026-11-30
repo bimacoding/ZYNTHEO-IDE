@@ -364,6 +364,16 @@ export class ZyntheoBrowserEditorPane extends EditorPane {
 		if (this.input instanceof ZyntheoBrowserEditorInput) {
 			this.input.setUrl(state.url, state.title);
 		}
+		if (this.viewport) {
+			if (state.error) {
+				this.viewport.textContent = `Failed to load ${state.url}: ${state.error}`;
+				this.viewport.style.padding = '16px';
+				this.viewport.style.color = 'var(--vscode-errorForeground)';
+			} else if (this.viewport.textContent) {
+				this.viewport.textContent = '';
+				this.viewport.style.padding = '';
+			}
+		}
 	}
 
 	private syncOverlay(): void {
